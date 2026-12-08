@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Antique Tracker – Midway of Madness</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#14161c;color:#e6e6e6;margin:0;padding:16px;max-width:1200px;margin:auto}
+h1{margin:0 0 4px}small,.mut{color:#8b93a1}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+input,select,button{background:#222633;color:#e6e6e6;border:1px solid #3a4052;border-radius:6px;padding:7px 10px}
+button{cursor:pointer}
+.prog{height:10px;background:#222633;border-radius:5px;overflow:hidden}.prog>div{height:100%;background:#e0a526}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:10px;margin-top:12px}
+.card{background:#1d212c;border:1px solid #2c3242;border-radius:8px;padding:10px}
+.card.done{border-color:#3aa655;background:#17261c}
+.hd{display:flex;align-items:center;gap:10px}
+.hd img{width:64px;height:48px;object-fit:contain;background:#12141a;border-radius:6px;flex:none}
+.hd h3{margin:0;flex:1;font-size:16px}
+.tag{font-size:11px;background:#2c3242;border-radius:4px;padding:1px 6px;margin-left:4px;white-space:nowrap}
+.tag.A{background:#7a5a10;color:#ffd36b}.tag.B{background:#27405e}
+.eff{margin:6px 0;font-size:13px;color:#cfd3dc}
+.st{font-size:12px;color:#8fd19e;margin:4px 0}
+.comp label{display:flex;align-items:center;gap:6px;padding:2px 0;cursor:pointer;font-size:14px}
+.comp img{width:36px;height:27px;object-fit:contain;background:#12141a;border-radius:4px}
+.sc{font-size:12px;color:#e0a526;margin-top:2px}
+.heroes{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.heroes img{width:30px;height:30px;border-radius:50%;border:2px solid #2c3242;object-fit:cover;cursor:pointer}
+.heroes img:hover,.heroes img.sel{border-color:#e0a526}
+details summary{cursor:pointer;font-size:12px;color:#8b93a1;margin-top:6px}
+details p{font-size:12px;margin:4px 0;color:#cfd3dc}
+h2{margin-top:24px}
+</style></head><body>
+<h1>Antique Tracker</h1><small id="src">Dota 2 – Midway of Madness</small>
+<div class="bar">
+<input id="q" placeholder="Cari antique / komponen…">
+<select id="hero"><option value="">Semua hero</option></select>
+<select id="st"><option value="">Semua status</option><option value="todo">Belum dibuat</option><option value="done">Sudah dibuat</option></select>
+<label style="align-self:center"><input type="checkbox" id="req"> Wajib achievement saja</label>
+<button id="reset">Reset</button>
+<button onclick="exportP()" title="Simpan progres ke file">Export</button>
+<button onclick="$('imp').click()" title="Muat progres dari file">Import</button>
+<input type="file" id="imp" accept=".json,application/json" hidden onchange="importP(this.files[0]);this.value=''">
+</div>
+<div id="sum"></div><div class="prog"><div id="pb"></div></div>
+<div class="grid" id="grid"></div>
+<h2>Parts (bahan perantara)</h2><div class="grid" id="parts"></div>
+<script src="data.js"></script>
+<script>
+let S={done:{},have:{}};
+const $=id=>document.getElementById(id);
+const H=DATA.heroes, esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const q1=s=>esc(s).replace(/'/g,"\\'");
+const LS=()=>{try{return JSON.parse(localStorage.ts||'{}')}catch(e){return {}}};
+async function load(){
+ // Server (Radmin/local) keeps state.json; static hosting (GitHub Pages) has no API -> browser localStorage.
+ try{const r=await fetch('api/state');if(!r.ok)throw 0;S=Object.assign({done:{},have:{}},await r.json())}catch(e){S=Object.assign({done:{},have:{}},LS())}
+ Object.values(H).sort((a,b)=>a.name.localeCompare(b.name)).forEach(h=>$('hero').add(new Option(h.name,h.id)));
+ $('src').textContent='Dota 2 – Midway of Madness · patch '+DATA.patch+' · sumber: midwaymadness.org';render()}
+function save(){localStorage.ts=JSON.stringify(S);fetch('api/state',{method:'POST',body:JSON.stringify(S)}).catch(()=>{})}
+// local icon first; if missing (repo copy without icons/), fall back once to the Steam CDN url from data.js
+function fb(el){const u=DATA.cdn&&DATA.cdn[el.getAttribute('src')];if(u&&el.src!==u)el.src=u;else el.onerror=null}
+const img=(s,c)=>s?`<img src="${esc(s)}" ${c?`class="${c}"`:''} loading="lazy" alt="" onerror="fb(this)">`:'';
+function exportP(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='antique-progress.json';a.click()}
+function importP(f){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(typeof d!=='object'||!d)throw 0;S={done:d.done||{},have:d.have||{}};save();render()}catch(e){alert('File progres tidak valid.')}};r.readAsText(f)}
+function comps(a){return a.recipes.map((r,i)=>`<div class="comp">${a.recipes.length>1?`<div class="mut" style="font-size:11px">Opsi ${i+1}</div>`:''}${r.ing.map(c=>{const k=a.name+'|'+c.name;
+ return `<label><input type="checkbox" ${S.have[k]?'checked':''} onchange="tg('have','${q1(k)}',this.checked)">${img(c.icon)}${esc(c.name)}</label>`}).join('')}
+ <div class="sc">${r.scroll?'+ scroll '+r.scroll+' gold · ':''}total ${r.total} gold</div></div>`).join('')}
+function card(a,isPart){
+ const hs=a.heroes.map(id=>`<img src="${esc(H[id].icon)}" title="${esc(H[id].name)}" class="${$('hero').value==id?'sel':''}" onerror="fb(this)" onclick="pick('${id}')">`).join('');
+ const eff=a.effects.length?`<details><summary>Efek</summary>${a.effects.map(e=>`<p><b>${esc(e.name)}</b> ${esc(e.text)}</p>`).join('')}</details>`:'';
+ return `<div class="card ${!isPart&&S.done[a.name]?'done':''}"><div class="hd">${img(a.icon)}<h3>${esc(a.name)}${a.tier?`<span class="tag ${a.tier}">${a.tier}</span>`:''}${!isPart&&!a.required?'<span class="tag">opsional</span>':''}</h3>
+ ${isPart?`<span class="mut">→ <b>${esc(a.into||'')}</b></span>`:`<input type="checkbox" ${S.done[a.name]?'checked':''} onchange="tg('done','${q1(a.name)}',this.checked)" title="Sudah dibuat">`}</div>
+ <div class="eff">${esc(a.summary)}</div>${a.stats.length?`<div class="st">${a.stats.map(esc).join(' · ')}</div>`:''}${eff}
+ ${comps(a)}
+ <div class="heroes" title="Hero yang bisa membuat">${hs||'<span class="mut" style="font-size:12px">Tidak ada di hero pool</span>'}</div></div>`}
+function render(){
+ const q=$('q').value.toLowerCase(),h=$('hero').value,st=$('st').value,rq=$('req').checked;
+ const total=DATA.antiques.filter(a=>a.required),dn=total.filter(a=>S.done[a.name]).length;
+ $('sum').innerHTML=`Achievement: <b>${dn}/${total.length}</b> antique wajib · total dibuat ${DATA.antiques.filter(a=>S.done[a.name]).length}/${DATA.antiques.length}`;
+ $('pb').style.width=dn/total.length*100+'%';
+ const hay=a=>(a.name+' '+a.summary+' '+a.recipes.map(r=>r.ing.map(c=>c.name).join(' ')).join(' ')+' '+a.heroes.map(i=>H[i].name).join(' ')).toLowerCase();
+ const ok=a=>(!h||a.heroes.includes(h))&&hay(a).includes(q);
+ $('grid').innerHTML=DATA.antiques.filter(a=>(!rq||a.required)&&ok(a)&&(!st||(st=='done')==!!S.done[a.name])).map(a=>card(a)).join('')||'<span class="mut">Tidak ada hasil.</span>';
+ $('parts').innerHTML=DATA.parts.filter(ok).map(p=>card(p,true)).join('');
+}
+function tg(k,n,v){S[k][n]=v;save();render()}
+function pick(id){$('hero').value=$('hero').value==id?'':id;render()}
+['q','hero','st','req'].forEach(i=>$(i).oninput=render);
+$('reset').onclick=()=>{if(confirm('Hapus semua progres?')){S={done:{},have:{}};save();render()}};
+load();
+</script></body></html>
